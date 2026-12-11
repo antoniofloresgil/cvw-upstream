@@ -21,12 +21,12 @@ import pathlib
 import subprocess
 import sys
 
-# Wally's counters (src/privileged/pmuevents.sv; keep in step with it and linux/pmu/events.py)
+# Wally's counters (CounterEvent in src/privileged/csrc.sv; keep in step with it)
 NAMES = {0: "cycles", 2: "instret", 3: "branches", 4: "jumps", 5: "returns", 6: "bp_wrong", 7: "bp_dir_wrong",
          8: "bta_wrong", 9: "ras_wrong", 10: "iclass_wrong", 11: "load_stall", 12: "store_stall", 13: "dcache_access",
          14: "dcache_miss", 15: "dcache_stall_cycles", 16: "icache_access", 17: "icache_miss",
          18: "icache_stall_cycles", 19: "csr_write", 20: "fencei", 21: "sfence_vma", 22: "interrupts",
-         23: "exceptions", 24: "divide_cycles", 25: "control_transfers", 26: "control_mispredicts"}
+         23: "exceptions", 24: "divide_cycles"}
 SHOWN = ["bp_wrong", "dcache_miss", "icache_miss", "load_stall", "interrupts", "exceptions"]
 
 
