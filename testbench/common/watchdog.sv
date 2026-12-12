@@ -42,10 +42,10 @@ module watchdog #(parameter XLEN, WatchDogTimerThreshold, SameTrapPCThreshold = 
   // PCM; if the same instruction traps SameTrapPCThreshold times in a row, the core is livelocked.
   // A trapping instruction that then retires is not livelocked (e.g. the first store to each new
   // page in a memset over fresh memory takes a page fault per page, always at the same PC), so
-  // its retirement restarts the count.  So does the retirement of the instruction after it: a
-  // misaligned load or store that M-mode software emulates (OpenSBI) never retires itself, the
-  // handler returns past it, so a loop with such an access traps at the same PC on every pass
-  // without being livelocked; a real livelock never gets past the trapping instruction.
+  // its retirement restarts the count.  So does the retirement of the instruction after it: an
+  // ecall never retires itself, the kernel returns past it, so a program that makes the same system
+  // call in a loop (from the same ecall, with no other trap in between) traps at the same PC on
+  // every pass without being livelocked; a real livelock never gets past the trapping instruction.
   logic [XLEN-1:0]      LastTrapPC;
   integer               SameTrapPCCount;
   logic                 TrapMD, TrapEvent;
