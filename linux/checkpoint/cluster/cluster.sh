@@ -21,9 +21,10 @@
 #   CKROOT=ref cluster.sh submit <bench>...   run the checkpoints of ~/wally/ref/ckpt/<bench>/ (RAM_MIB=1024)
 #   CKROOT=ref WROOT=<dir> cluster.sh fetch <bench>...   their logs and info.txt into <dir>/<bench>/<k>/ (summary.py --suffix '')
 # CONF (default buildroot): the Wally configuration; QOS (default normal): the Slurm QOS of every job submitted;
-# HOST: the login node (an ssh host name, required); PARTITION: the Slurm partition (default: the cluster's).
+# HOST: the login node (an ssh host name, required); PARTITION: the Slurm partition (default: the cluster's);
+# RESDIR (default results): where submit and fetch keep the logs on the cluster, e.g. to run the same checkpoints on another build.
 set -euo pipefail
-[ $# -ge 1 ] || { sed -n '2,24p' "$0" | sed 's/^# \?//'; exit 1; }
+[ $# -ge 1 ] || { sed -n '2,25p' "$0" | sed 's/^# \?//'; exit 1; }
 HERE=$(dirname "$(realpath "$0")")
 WALLY=${WALLY:-$(realpath "$HERE/../../..")}
 WROOT=${WROOT:-$HOME/wally-checkpoints}
@@ -34,7 +35,7 @@ R='$HOME/wally'                       # expanded on the cluster
 THROTTLE=${THROTTLE:-16} TIME=${TIME:-2:00:00}
 # user@address under which the compute nodes reach the PC (kept out of the repository)
 PC=${PC:-$(cat ~/.wally-cluster-pc 2>/dev/null || true)}
-CONF=${CONF:-buildroot} QOS=${QOS:-normal}
+CONF=${CONF:-buildroot} QOS=${QOS:-normal} RESDIR=${RESDIR:-results}
 case $CONF in buildroot1g) RAM_MIB=${RAM_MIB:-1024} ;; *) RAM_MIB=${RAM_MIB:-256} ;; esac
 QSIF=$R/wally-qemu.sif REF=$R/ref
 
@@ -115,7 +116,7 @@ submit)
     rsync -a "$list" "$HOST:wally/lists/$name.txt"; rm -f "$list"
     remote "cd ~/wally/slurm && sbatch --parsable $SBATCH_OPTS --qos=$QOS --array=1-$n%$THROTTLE --time=$TIME \
             --output=$R/logs/%x-%A_%a.out \
-            --export=ALL,PC=$PC,LIST=$R/lists/$name.txt,SIF=$R/wally-sim.sif,BIN=$R/bin/$h,RES=$R/results${CKROOT:+-ref},LIMIT=${LIMIT:-},EXTRA='${EXTRA:-}',MTIME=${MTIME:-},RAM_MIB=$RAM_MIB,QSIF=$QSIF${CKROOT:+,CKROOT=$ck} \
+            --export=ALL,PC=$PC,LIST=$R/lists/$name.txt,SIF=$R/wally-sim.sif,BIN=$R/bin/$h,RES=$R/$RESDIR${CKROOT:+-ref},LIMIT=${LIMIT:-},EXTRA='${EXTRA:-}',MTIME=${MTIME:-},RAM_MIB=$RAM_MIB,QSIF=$QSIF${CKROOT:+,CKROOT=$ck} \
             array.sbatch"
     echo "$n tasks ($name), at most $THROTTLE at once"
     ;;
@@ -136,7 +137,7 @@ fetch)
     shift
     for b in "$@"; do
         rsync -a --include='*/' --include=wsim.log --include=uart.out --include=time.log --include=DONE --exclude='*' \
-            "$HOST:wally/results${CKROOT:+-ref}/$b/" "$WROOT/$b/"
+            "$HOST:wally/$RESDIR${CKROOT:+-ref}/$b/" "$WROOT/$b/"
         # checkpoints made on the cluster: only their info.txt (the weights) comes back, for summary.py
         [ -z "${CKROOT:-}" ] || rsync -a --include='*/' --include=info.txt --exclude='*' "$HOST:wally/ref/ckpt/$b/" "$WROOT/$b/"
         # and the profile's region line ("roibbv: ROI end at instruction ..., <n> in the ROI, interval ...")

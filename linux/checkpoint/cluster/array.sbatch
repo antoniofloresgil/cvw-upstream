@@ -8,8 +8,8 @@
 # pulls only its own ram.bin, bootmem.bin and info.txt into node-local $TMPDIR with the read-only key (rrsync -ro on
 # the PC), runs warm-up + interval as measure.py does, copies back only the logs and deletes the checkpoint.
 # Task N = line N of $LIST, "<bench>/<interval>" relative to wally/ on the PC.  LIMIT overrides the instruction limit
-# (whole-region references) and EXTRA adds plusargs (e.g. +HPM_PERIOD=10000000).  MTIME=<n> makes time follow the
-# instructions as in QEMU (measure.py --time-insns): +MTIME_INSNS=<n> +MTIME_BASE=<the checkpoint's mtime>.
+# (whole-region references; a "limit <n>" line in the checkpoint's info.txt overrides it for that task) and EXTRA
+# adds plusargs (e.g. +HPM_PERIOD=10000000).  MTIME=<n> makes time follow the instructions as in QEMU (measure.py --time-insns): +MTIME_INSNS=<n> +MTIME_BASE=<the checkpoint's mtime>.
 set -uo pipefail
 : "${LIST:?LIST}" "${SIF:?SIF}" "${BIN:?BIN}" "${RES:?RES}"
 # CKROOT=<dir on the cluster>: the checkpoints are there (prep.sbatch, RAM in ram.bin.zst) instead of on the PC
@@ -42,7 +42,8 @@ for try in 1 2 3 4 5 6 7 8; do
 done
 [ $ok = 1 ] || { echo "FETCH FAILED"; exit 2; }
 W=$(awk '$1 == "warmup" {print $2}' "$D/info.txt"); I=$(awk '$1 == "interval" {print $2}' "$D/info.txt")
-LIMIT=${LIMIT:-$((W + I))}
+L=$(awk '$1 == "limit" {print $2}' "$D/info.txt")
+LIMIT=${L:-${LIMIT:-$((W + I))}}
 ARGS="+TEST=buildroot +LinuxRam=$D/ram.bin +LinuxBootmem=$D/bootmem.bin +INSTR_LIMIT=$LIMIT +UART_LOG_FILE=$D/uart.out"
 [ "$W" -gt 0 ] && ARGS+=" +HPM_WARMUP=$W"
 if [ -n "${MTIME:-}" ]; then
