@@ -36,6 +36,11 @@ SPI_LOOPBACK_TEST   0
 UART_PRESCALE       32'd0
 PLIC_NUM_SRC        32'd53
 
+# buildroot1g is buildroot with 1 GiB of RAM, for checkpoints of SPEC CPU 2026 ref inputs (linux/checkpoint,
+# RAM_MIB=1024), whose working sets do not fit in 256 MiB
+deriv   buildroot1g buildroot
+UNCORE_RAM_RANGE    64'h3FFFFFFF
+
 # fpga is used for FPGA hardware.  It adds the SDC and DDR (EXT_MEM)
 deriv fpga  buildroot
 BOOTROM_PRELOAD     1

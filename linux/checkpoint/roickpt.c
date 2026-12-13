@@ -12,7 +12,7 @@
  * reached stimecmp, it appends "stimecmp <mtime>" to that checkpoint's state.txt (and runs on until it has one for each).
  * With trace=<n>,tracefile=<file> it instead goes on after the last checkpoint and writes the next n instructions it
  * executes, one hex PC per line, and "T I <pc>" / "T E <pc>" at each interrupt / exception (the PC of the next
- * instruction / of the faulting one), the format of the testbench's +PC_TRACE, to compare the two.
+ * instruction / of the faulting one), the format of the testbench's +PC_TRACE, to compare the two (drift.py).
  *   qemu-system-riscv64 ... -icount shift=0,sleep=off -plugin ./libroickpt.so,interval=10000000,points=app.simpoints,outdir=ckpt
  * Written for Wally's checkpoint study (no code from QEMU's contrib/plugins).
  */
@@ -50,7 +50,7 @@ static FILE *tf;
 static int tracing;
 static struct qemu_plugin_register *scause_reg;
 static GPtrArray *pending;      /* state.txt files still waiting for their stimecmp */
-/* notimer=1: at the start of the region clear mie.STIE and MTIE (as NEMU does before the workload): no timer
+/* notimer=1: at the start of the region clear mie.STIE and MTIE (as XiangShan's NEMU does before the workload): no timer
  * interrupts in the region unless the kernel enables them again (it does when it programs a timer: counted below) */
 static int notimer;
 static struct qemu_plugin_register *mie_reg;
@@ -167,7 +167,8 @@ static void checkpoint(uint64_t k)
     fprintf(f, "interval_number %" PRIu64 "\ninterval %" PRIu64 "\nwarmup %" PRIu64 "\n"
             "instructions_since_boot %" PRIu64 "\ninstructions_since_roi_start %" PRIu64 "\n"
             "interval_starts_after %" PRId64 "\n",
-            k, interval, warmup, total, roi_insns, (int64_t)(k * interval - roi_insns));
+            k, interval, k * interval > warmup ? warmup : k * interval,  /* interval 0 has no room for a warm-up */
+            total, roi_insns, (int64_t)(k * interval - roi_insns));
     fclose(f);
     g_free(name);
     fprintf(stderr, "roickpt: checkpoint %" PRIu64 " at instruction %" PRIu64 " (pc %" PRIx64 ", priv %" PRIu64 ")\n",

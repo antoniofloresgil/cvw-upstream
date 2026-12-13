@@ -719,6 +719,11 @@ module testbench;
         if(Minstret == INSTR_LIMIT) begin $display("%s", hpmLine()); $finish; end
       end
     end
+    // linux/checkpoint: when the region's end marker (roi-end, the HINT slti x0, x0, 0x7a2) leaves the M stage,
+    // report the counters, to compare with QEMU's instruction count of the region and measure its last, partial interval
+    always @(posedge clk)
+      if (~reset & dut.core.InstrValidM & ~dut.core.StallW & ~dut.core.FlushW & InstrM == 32'h7a202013)
+        $display("ROI end: %s", hpmLine());
     // +PC_TRACE=<file>: the PC of every retired instruction (the ones minstret counts), one hex value per line, and
     // "T I <pc>" / "T E <pc>" at each interrupt / exception (the PC of the instruction in M, which does not retire),
     // the format of linux/checkpoint's roickpt trace, to find where Wally and QEMU part (linux/checkpoint/drift.py)

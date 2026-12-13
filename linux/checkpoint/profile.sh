@@ -8,9 +8,11 @@
 # picks the intervals and their weights.  Out dir: app.bb, app.simpoints, app.weights, qemu.log (the instruction
 # count since boot at the start of the region is in it: "roibbv: ROI start at instruction N"; interval k of
 # app.simpoints begins N + k * interval instructions after boot).
-# NOTIMER=1: no timer interrupts in the region (mie.STIE/MTIE cleared at its start, as NEMU does).
+# NOTIMER=1: no timer interrupts in the region (mie.STIE/MTIE cleared at its start, as XiangShan's NEMU does).
 # Environment: IMAGES (Buildroot images: fw_jump.bin, Image; default $RISCV/buildroot/output/images), SIMPOINT (default
 # simpoint, from bin/installation/simpoint-install.sh), QEMU (default qemu-system-riscv64 with plugin support).
+# RAM_MIB: the guest's RAM (default 256, the buildroot configuration; 1024 for buildroot1g); use the same for
+# checkpoint.sh and the Wally configuration that runs the checkpoints.
 set -euo pipefail
 [ $# -ge 3 ] || { sed -n '2,14p' "$0" | sed 's/^# \?//'; exit 1; }
 STAGE=$(realpath "$1") BENCH=$2 OUT=$3 INTERVAL=${4:-10000000} MAXK=${5:-30}
@@ -31,7 +33,10 @@ mkdir -p "$ROOT/usr/bin" "$ROOT/etc/init.d" "$ROOT/spec"
 for m in start end; do
     riscv64-unknown-elf-gcc -march=rv64gc -mabi=lp64d -nostdlib -static -s -o "$ROOT/usr/bin/roi-$m" "$HERE/roi-$m.S"
 done
-dtc -q -I dts -O dtb "$HERE/../devicetree/wally-virt.dts" -o "$OUT/wally-virt.dtb"
+RAM_MIB=${RAM_MIB:-256}
+sed "s/reg = <0x00 0x80000000 0x00 0x10000000>;/reg = <0x00 0x80000000 0x00 $(printf '%#x' $((RAM_MIB << 20)))>;/" \
+    "$HERE/../devicetree/wally-virt.dts" | dtc -q -i "$HERE/../devicetree" -I dts -O dtb -o "$OUT/wally-virt.dtb" -
+echo "$RAM_MIB" > "$OUT/ram_mib"
 
 # the benchmark and the script that runs it
 cp -a "$STAGE/$BENCH" "$ROOT/spec/"
@@ -52,7 +57,7 @@ chmod +x "$ROOT/etc/init.d/S99spec"
 (cd "$ROOT" && find . -exec touch -h -d @0 {} + && find . | LC_ALL=C sort | cpio -o -H newc -R 0:0 --reproducible 2> /dev/null) > "$OUT/overlay.cpio"
 
 # profile: the plugin stops QEMU at roi-end
-"$QEMU" -M virt -m 256M -nographic -bios "$IMAGES/fw_jump.bin" -kernel "$IMAGES/Image" -dtb "$OUT/wally-virt.dtb" \
+"$QEMU" -M virt -m "${RAM_MIB}M" -nographic -bios "$IMAGES/fw_jump.bin" -kernel "$IMAGES/Image" -dtb "$OUT/wally-virt.dtb" \
     -initrd "$OUT/overlay.cpio" \
     -cpu rva22s64,zicond=true,zfa=true,zfh=true,zcb=true,zbc=true,zkn=true,sstc=true,svadu=true,svnapot=true,pmp=on,debug=off \
     -icount shift=0,sleep=off -plugin "$OUT/libroibbv.so,interval=$INTERVAL,outfile=$OUT/app.bb${NOTIMER:+,notimer=1}" < /dev/null > "$OUT/qemu.log" 2>&1

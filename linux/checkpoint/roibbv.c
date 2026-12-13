@@ -38,7 +38,7 @@ static int roi;
 static FILE *out;
 static char *outname;
 
-/* notimer=1: at the start of the region clear mie.STIE and MTIE (as NEMU does before the workload): no timer
+/* notimer=1: at the start of the region clear mie.STIE and MTIE (as XiangShan's NEMU does before the workload): no timer
  * interrupts in the region unless the kernel enables them again (it does when it programs a timer: counted below) */
 static int notimer;
 static struct qemu_plugin_register *mie_reg;
